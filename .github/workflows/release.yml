@@ -1,0 +1,79 @@
+name: Release Pulse Studio
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    env:
+      PULSE_UPDATE_SIGNING_KEY: ${{ secrets.PULSE_UPDATE_SIGNING_KEY }}
+      PULSE_UPDATE_PUBLIC_KEY: ${{ secrets.PULSE_UPDATE_PUBLIC_KEY }}
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Require update signing secrets
+        shell: pwsh
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:PULSE_UPDATE_SIGNING_KEY) -or
+              [string]::IsNullOrWhiteSpace($env:PULSE_UPDATE_PUBLIC_KEY)) {
+            throw "Configure PULSE_UPDATE_SIGNING_KEY and PULSE_UPDATE_PUBLIC_KEY repository secrets first."
+          }
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Build Pulse Studio
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          npx --yes @prism-native/cli@latest build . --single-file --out dist
+          $exe = Get-ChildItem dist -Filter *.exe | Select-Object -First 1
+          if (-not $exe) { throw "Prism did not produce a Windows executable." }
+          $version = "${{ github.ref_name }}".TrimStart("v")
+          $target = Join-Path dist "pulse-studio-$version.exe"
+          if ($exe.FullName -ne $target) { Move-Item -LiteralPath $exe.FullName -Destination $target -Force }
+
+      - name: Generate and sign update manifest
+        shell: pwsh
+        run: |
+          $version = "${{ github.ref_name }}".TrimStart("v")
+          $artifact = "pulse-studio-$version.exe"
+          $url = "https://github.com/${{ github.repository }}/releases/latest/download/$artifact"
+          $sha256 = (Get-FileHash "dist/$artifact" -Algorithm SHA256).Hash.ToLowerInvariant()
+          $payloadObject = [ordered]@{
+            version = $version
+            artifacts = @([ordered]@{ name = $artifact; sha256 = $sha256 })
+          }
+          $payload = $payloadObject | ConvertTo-Json -Compress
+          [IO.File]::WriteAllText("dist/update-payload.json", $payload, [Text.UTF8Encoding]::new($false))
+          [IO.File]::WriteAllText("signing-key.pem", $env:PULSE_UPDATE_SIGNING_KEY, [Text.UTF8Encoding]::new($false))
+          openssl pkeyutl -sign -rawin -inkey signing-key.pem -in dist/update-payload.json -out dist/manifest.sig
+          $signature = [Convert]::ToBase64String([IO.File]::ReadAllBytes("dist/manifest.sig"))
+          $manifest = [ordered]@{
+            version = $version
+            payload = $payload
+            signature = $signature
+            publicKey = $env:PULSE_UPDATE_PUBLIC_KEY
+            url = $url
+            sha256 = $sha256
+          } | ConvertTo-Json -Compress
+          [IO.File]::WriteAllText("dist/manifest.json", $manifest, [Text.UTF8Encoding]::new($false))
+          Remove-Item -LiteralPath signing-key.pem, dist/update-payload.json, dist/manifest.sig -Force
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            dist/pulse-studio-*.exe
+            dist/manifest.json

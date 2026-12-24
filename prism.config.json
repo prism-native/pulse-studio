@@ -47,5 +47,13 @@
     "env": true,
     "shell": true,
     "process": false
+  },
+  "updater": {
+    "enabled": true,
+    "manifestUrl": "https://github.com/prism-native/pulse-studio/releases/latest/download/manifest.json",
+    "checkOnLaunch": true,
+    "checkIntervalHours": 0,
+    "autoDownload": false,
+    "autoInstall": false
   }
 }
