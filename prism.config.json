@@ -1,7 +1,7 @@
 {
   "name": "Prism Pulse Studio",
   "appId": "com.prism.pulse-studio",
-  "version": "1.0.6",
+  "version": "1.0.7",
   "entry": "src/app.ts",
   "singleInstance": true,
   "window": {
