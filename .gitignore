@@ -31,3 +31,6 @@ docs/.vitepress/dist/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+pulse-update-private.pem
+pulse-update-public.der
