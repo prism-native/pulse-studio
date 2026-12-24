@@ -1,4 +1,3 @@
-import { loggerPlugin } from "@prism-native/plugins/logger";
 import { createNotesScreen } from "./screens/notes";
 import { createTelemetryScreen } from "./screens/telemetry";
 import { createToolboxScreen } from "./screens/toolbox";
@@ -12,7 +11,7 @@ let pinnedOnTop = false;
 
 function notify(message: string): void {
   statusText.set(message);
-  loggerPlugin.info(message);
+  console.info(`[Pulse Studio] ${message}`);
 }
 
 prism.theme.onChange((next) => {

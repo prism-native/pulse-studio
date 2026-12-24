@@ -1,4 +1,3 @@
-import { markdownPlugin } from "@prism-native/plugins/markdown";
 import { openVault, type VaultNote } from "../db";
 import { actionButton, cardStyle, palette } from "../theme";
 
@@ -144,7 +143,12 @@ export function createNotesScreen(notify: (msg: string) => void) {
 
   function refreshPreview() {
     previewScroll.clear();
-    previewScroll.append(markdownPlugin.render(activeBody()));
+    previewScroll.append(
+      text(activeBody() || "Empty note", {
+        fontSize: 13,
+        color: palette.ink,
+      })
+    );
   }
 
   const tagSelect = select({
@@ -219,7 +223,12 @@ export function createNotesScreen(notify: (msg: string) => void) {
             [
               text(activeTitle() || "Preview", { fontSize: 20, height: 28, color: palette.cyan }),
               divider({ backgroundColor: palette.border }),
-              scroll({ flexGrow: 1 }, [markdownPlugin.render(activeBody())]),
+              scroll({ flexGrow: 1 }, [
+                text(activeBody() || "Empty note", {
+                  fontSize: 13,
+                  color: palette.ink,
+                }),
+              ]),
             ]
           );
           prism.window.create({
@@ -253,7 +262,7 @@ export function createNotesScreen(notify: (msg: string) => void) {
           }),
         ]),
         box({ flexGrow: 1, width: "50%", flexDirection: "column", gap: 6 }, [
-          text("NATIVE GPU PREVIEW (@prism-native/plugins/markdown)", {
+          text("NATIVE GPU PREVIEW", {
             fontSize: 11,
             height: 16,
             color: palette.cyan,
