@@ -7,6 +7,7 @@ const { box, text, tabs, badge, mount } = prism.ui;
 
 const statusText = prism.signal("Ready — Prism Pulse Studio running on direct wgpu GPU pipeline");
 const osTheme = prism.signal(prism.theme.current());
+const appVersion = prism.app.version();
 let pinnedOnTop = false;
 let checkingForUpdates = false;
 
@@ -140,6 +141,9 @@ prism.app.onMenu((id) => {
     case "app.check-updates":
       void checkForUpdates();
       break;
+    case "app.about":
+      prism.dialog.alert("About Pulse Studio", `Prism Pulse Studio\nVersion ${appVersion}`);
+      break;
     case "tray.show":
       prism.window.show();
       prism.window.focus();
@@ -166,6 +170,13 @@ mount(
       box({ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }, [
         box({ flexDirection: "row", alignItems: "center", gap: 12 }, [
           text("Prism Pulse Studio", { fontSize: 22, height: 30, color: palette.ink }),
+          badge(`v${appVersion}`, {
+            backgroundColor: palette.surfaceAlt,
+            color: palette.cyan,
+            height: 24,
+            paddingX: 9,
+            fontSize: 11,
+          }),
           badge("ZERO WEBVIEW • WGPU", {
             backgroundColor: "#1e3a8a",
             color: "#93c5fd",

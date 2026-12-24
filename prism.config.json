@@ -40,7 +40,8 @@
     {
       "label": "&Help",
       "items": [
-        { "id": "app.check-updates", "label": "Check for Updates..." }
+        { "id": "app.check-updates", "label": "Check for Updates..." },
+        { "id": "app.about", "label": "About Pulse Studio" }
       ]
     }
   ],
