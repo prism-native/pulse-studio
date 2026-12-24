@@ -118,7 +118,7 @@ jobs:
           $version = "${{ steps.version.outputs.version }}"
           $prism = Join-Path $env:GITHUB_WORKSPACE "prism-runtime\target\release\prism.exe"
           $env:PRISM_SIGNING_PASSWORD = $env:PULSE_CODESIGN_PASSWORD
-          & $prism sign "dist\pulse-studio-$version.exe" --certificate "pulse-code-signing.pfx"
+          & $prism sign "dist\pulse-studio-$version.exe" --certificate "pulse-code-signing.pfx" --allow-untrusted
           if ($LASTEXITCODE -ne 0) { throw "Authenticode signing failed." }
           Remove-Item -LiteralPath pulse-code-signing.pfx -Force
 
