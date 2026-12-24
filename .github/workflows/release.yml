@@ -137,8 +137,9 @@ jobs:
           $payload = $payloadObject | ConvertTo-Json -Compress
           [IO.File]::WriteAllText("dist/update-payload.json", $payload, [Text.UTF8Encoding]::new($false))
           [IO.File]::WriteAllText("signing-key.pem", $env:PULSE_UPDATE_SIGNING_KEY, [Text.UTF8Encoding]::new($false))
-          openssl pkeyutl -sign -rawin -inkey signing-key.pem -in dist/update-payload.json -out dist/manifest.sig
-          $signature = [Convert]::ToBase64String([IO.File]::ReadAllBytes("dist/manifest.sig"))
+          $prism = Join-Path $env:GITHUB_WORKSPACE "prism-runtime\target\release\prism.exe"
+          $signature = (& $prism sign-manifest "dist/update-payload.json" --key "signing-key.pem").Trim()
+          if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($signature)) { throw "Prism manifest signing failed." }
           $manifest = [ordered]@{
             version = $version
             payload = $payload
@@ -148,7 +149,7 @@ jobs:
             sha256 = $sha256
           } | ConvertTo-Json -Compress
           [IO.File]::WriteAllText("dist/manifest.json", $manifest, [Text.UTF8Encoding]::new($false))
-          Remove-Item -LiteralPath signing-key.pem, dist/update-payload.json, dist/manifest.sig -Force
+          Remove-Item -LiteralPath signing-key.pem, dist/update-payload.json -Force
 
       - name: Publish GitHub Release
         if: steps.version.outputs.changed == 'true'
