@@ -2,8 +2,16 @@ name: Release Pulse Studio
 
 on:
   push:
-    tags:
-      - "v*"
+    branches:
+      - main
+    paths:
+      - package.json
+      - prism.config.json
+      - src/**
+      - app.test.ts
+      - prism.d.ts
+      - tsconfig.json
+      - .github/workflows/release.yml
 
 permissions:
   contents: write
@@ -18,17 +26,60 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Detect a package version change
+        id: version
+        shell: pwsh
+        run: |
+          $package = Get-Content package.json -Raw | ConvertFrom-Json
+          if ([string]::IsNullOrWhiteSpace($package.version)) { throw "package.json must define a version." }
+          $version = [string]$package.version
+          if ($version -notmatch '^\d+\.\d+\.\d+([+-][0-9A-Za-z.-]+)?$') { throw "Invalid package version: $version" }
+
+          $before = "${{ github.event.before }}"
+          if ($before -match '^0+$') {
+            "changed=false" >> $env:GITHUB_OUTPUT
+            Write-Host "Skipping release: no prior commit exists to compare."
+            exit 0
+          }
+
+          $priorPackage = git show "${before}:package.json" 2>$null
+          if ($LASTEXITCODE -ne 0) {
+            "changed=false" >> $env:GITHUB_OUTPUT
+            Write-Host "Skipping release: package.json did not exist in the prior commit."
+            exit 0
+          }
+          $priorVersion = (($priorPackage -join "`n") | ConvertFrom-Json).version
+          if ($version -eq $priorVersion) {
+            "changed=false" >> $env:GITHUB_OUTPUT
+            Write-Host "Skipping release: package.json version is unchanged ($version)."
+            exit 0
+          }
+
+          $config = Get-Content prism.config.json -Raw | ConvertFrom-Json
+          if ($config.version -ne $version) { throw "prism.config.json version ($($config.version)) must match package.json version ($version)." }
+          "changed=true" >> $env:GITHUB_OUTPUT
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+      - name: Skip when package version is unchanged
+        if: steps.version.outputs.changed != 'true'
+        run: echo "No release required."
 
       - name: Check out Prism runtime
+        if: steps.version.outputs.changed == 'true'
         uses: actions/checkout@v7
         with:
           repository: prism-native/prism
           path: prism-runtime
 
       - name: Set up Rust
+        if: steps.version.outputs.changed == 'true'
         uses: dtolnay/rust-toolchain@stable
 
       - name: Require update signing secrets
+        if: steps.version.outputs.changed == 'true'
         shell: pwsh
         run: |
           if ([string]::IsNullOrWhiteSpace($env:PULSE_UPDATE_SIGNING_KEY) -or
@@ -37,11 +88,13 @@ jobs:
           }
 
       - name: Build Prism CLI
+        if: steps.version.outputs.changed == 'true'
         shell: pwsh
         working-directory: prism-runtime
         run: cargo build --release -p prism-cli
 
       - name: Build Pulse Studio
+        if: steps.version.outputs.changed == 'true'
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path dist | Out-Null
@@ -50,14 +103,15 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Prism build failed with exit code $LASTEXITCODE." }
           $exe = Get-ChildItem dist -Filter *.exe | Select-Object -First 1
           if (-not $exe) { throw "Prism did not produce a Windows executable." }
-          $version = "${{ github.ref_name }}".TrimStart("v")
+          $version = "${{ steps.version.outputs.version }}"
           $target = Join-Path dist "pulse-studio-$version.exe"
           if ($exe.FullName -ne $target) { Move-Item -LiteralPath $exe.FullName -Destination $target -Force }
 
       - name: Generate and sign update manifest
+        if: steps.version.outputs.changed == 'true'
         shell: pwsh
         run: |
-          $version = "${{ github.ref_name }}".TrimStart("v")
+          $version = "${{ steps.version.outputs.version }}"
           $artifact = "pulse-studio-$version.exe"
           $url = "https://github.com/${{ github.repository }}/releases/latest/download/$artifact"
           $sha256 = (Get-FileHash "dist/$artifact" -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -82,8 +136,11 @@ jobs:
           Remove-Item -LiteralPath signing-key.pem, dist/update-payload.json, dist/manifest.sig -Force
 
       - name: Publish GitHub Release
+        if: steps.version.outputs.changed == 'true'
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: v${{ steps.version.outputs.version }}
+          name: Pulse Studio v${{ steps.version.outputs.version }}
           generate_release_notes: true
           files: |
             dist/pulse-studio-*.exe
