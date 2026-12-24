@@ -32,5 +32,5 @@ docs/.vitepress/dist/
 Thumbs.db
 desktop.ini
 
-pulse-update-private.pem
-pulse-update-public.der
+*.pem
+*.der
