@@ -1,0 +1,33 @@
+# Rust build outputs
+/target/
+**/*.rs.bk
+*.pdb
+
+# Prism packaged bundles & CI release artifacts
+dist/
+release-artifacts/
+*.app/
+*.dmg
+*.msi
+*.AppImage
+
+# JS/TS tooling (optional app dependencies)
+node_modules/
+docs/.vitepress/cache/
+docs/.vitepress/dist/
+
+# Environment & local secrets
+.env
+.env.local
+
+# Editors & IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS metadata
+.DS_Store
+Thumbs.db
+desktop.ini
