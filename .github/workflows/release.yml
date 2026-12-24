@@ -22,6 +22,8 @@ jobs:
     env:
       PULSE_UPDATE_SIGNING_KEY: ${{ secrets.PULSE_UPDATE_SIGNING_KEY }}
       PULSE_UPDATE_PUBLIC_KEY: ${{ secrets.PULSE_UPDATE_PUBLIC_KEY }}
+      PULSE_CODESIGN_PFX_BASE64: ${{ secrets.PULSE_CODESIGN_PFX_BASE64 }}
+      PULSE_CODESIGN_PASSWORD: ${{ secrets.PULSE_CODESIGN_PASSWORD }}
 
     steps:
       - name: Check out source
@@ -104,6 +106,21 @@ jobs:
           $version = "${{ steps.version.outputs.version }}"
           $target = Join-Path dist "pulse-studio-$version.exe"
           if ($exe.FullName -ne $target) { Move-Item -LiteralPath $exe.FullName -Destination $target -Force }
+
+      - name: Authenticode sign Pulse Studio
+        if: ${{ env.PULSE_CODESIGN_PFX_BASE64 != '' }}
+        shell: pwsh
+        run: |
+          [IO.File]::WriteAllBytes(
+            "pulse-code-signing.pfx",
+            [Convert]::FromBase64String($env:PULSE_CODESIGN_PFX_BASE64)
+          )
+          $version = "${{ steps.version.outputs.version }}"
+          $prism = Join-Path $env:GITHUB_WORKSPACE "prism-runtime\target\release\prism.exe"
+          $env:PRISM_SIGNING_PASSWORD = $env:PULSE_CODESIGN_PASSWORD
+          & $prism sign "dist\pulse-studio-$version.exe" --certificate "pulse-code-signing.pfx"
+          if ($LASTEXITCODE -ne 0) { throw "Authenticode signing failed." }
+          Remove-Item -LiteralPath pulse-code-signing.pfx -Force
 
       - name: Generate and sign update manifest
         if: steps.version.outputs.changed == 'true'
