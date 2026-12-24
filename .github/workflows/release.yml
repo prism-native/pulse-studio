@@ -17,6 +17,7 @@ permissions:
 
 jobs:
   release:
+    name: Release Pulse Studio
     runs-on: windows-latest
     env:
       PULSE_UPDATE_SIGNING_KEY: ${{ secrets.PULSE_UPDATE_SIGNING_KEY }}
