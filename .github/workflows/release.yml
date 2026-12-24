@@ -19,6 +19,15 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
 
+      - name: Check out Prism runtime
+        uses: actions/checkout@v7
+        with:
+          repository: prism-native/prism
+          path: prism-runtime
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
       - name: Require update signing secrets
         shell: pwsh
         run: |
@@ -27,16 +36,18 @@ jobs:
             throw "Configure PULSE_UPDATE_SIGNING_KEY and PULSE_UPDATE_PUBLIC_KEY repository secrets first."
           }
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
+      - name: Build Prism CLI
+        shell: pwsh
+        working-directory: prism-runtime
+        run: cargo build --release -p prism-cli
 
       - name: Build Pulse Studio
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path dist | Out-Null
-          npx --yes @prism-native/cli@latest build . --single-file --out dist
+          $prism = Join-Path $env:GITHUB_WORKSPACE "prism-runtime\target\release\prism.exe"
+          & $prism build . --single-file --out dist
+          if ($LASTEXITCODE -ne 0) { throw "Prism build failed with exit code $LASTEXITCODE." }
           $exe = Get-ChildItem dist -Filter *.exe | Select-Object -First 1
           if (-not $exe) { throw "Prism did not produce a Windows executable." }
           $version = "${{ github.ref_name }}".TrimStart("v")
