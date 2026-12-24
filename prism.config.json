@@ -36,6 +36,12 @@
         { "id": "win.pin", "label": "Toggle Always on Top" },
         { "id": "win.tray", "label": "Enable System Tray Icon" }
       ]
+    },
+    {
+      "label": "&Help",
+      "items": [
+        { "id": "app.check-updates", "label": "Check for Updates..." }
+      ]
     }
   ],
   "permissions": {

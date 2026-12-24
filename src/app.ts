@@ -8,6 +8,7 @@ const { box, text, tabs, badge, mount } = prism.ui;
 const statusText = prism.signal("Ready — Prism Pulse Studio running on direct wgpu GPU pipeline");
 const osTheme = prism.signal(prism.theme.current());
 let pinnedOnTop = false;
+let checkingForUpdates = false;
 
 function notify(message: string): void {
   statusText.set(message);
@@ -34,6 +35,44 @@ function switchTab(tabId: string): void {
     view.setVisible(key === tabId);
   }
   navTabs.setActive(tabId);
+}
+
+async function checkForUpdates(): Promise<void> {
+  if (checkingForUpdates) return;
+  checkingForUpdates = true;
+  try {
+    const update = await prism.updater.check(
+      "https://github.com/prism-native/pulse-studio/releases/latest/download/manifest.json"
+    );
+    if (!update.available) {
+      prism.dialog.alert(
+        "You're up to date",
+        `Pulse Studio ${update.currentVersion} is the latest version.`
+      );
+      return;
+    }
+
+    const installNow = prism.dialog.confirm(
+      "Update available",
+      `Pulse Studio ${update.latestVersion} is available. Download and install it now?`
+    );
+    if (!installNow) return;
+    if (!update.url || !update.sha256) {
+      throw new Error("The update manifest is missing the download URL or checksum.");
+    }
+
+    const stagedPath = prism.updater.stage(update.url, update.sha256);
+    if (!prism.updater.relaunch(stagedPath)) {
+      throw new Error("Prism could not start the update installer.");
+    }
+  } catch (error) {
+    prism.dialog.alert(
+      "Update check failed",
+      error instanceof Error ? error.message : String(error)
+    );
+  } finally {
+    checkingForUpdates = false;
+  }
 }
 
 const navTabs = tabs({
@@ -97,6 +136,9 @@ prism.app.onMenu((id) => {
         ],
       });
       notify("Enabled native OS system tray icon");
+      break;
+    case "app.check-updates":
+      void checkForUpdates();
       break;
     case "tray.show":
       prism.window.show();
